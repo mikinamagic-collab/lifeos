@@ -166,6 +166,7 @@ h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
     <div class="tab" data-p="timeline">🗓 Tidslinje</div>
     <div class="tab" data-p="dates">🎂 Datoer</div>
     <div class="tab" data-p="habits">🔁 Vaner</div>
+    <div class="tab" data-p="health">🌱 Sundhed</div>
     <div class="tab" data-p="wheel">🎡 Årshjul</div>
     <div class="tab" data-p="projects">🚀 Projekter</div>
     <div class="tab" data-p="goals">🌟 Mål</div>
@@ -440,7 +441,7 @@ function render(){
  const tab=LS.g('tab','focus');app.innerHTML='';
  if(['focus','all','timeline'].includes(tab))app.appendChild(statsBar());
  const w=document.createElement('div');
- ({focus:focusP,prio:prioP,all:allP,timeline:timelineP,dates:datesP,habits:habitsP,wheel:wheelP,projects:projP,goals:goalP}[tab])(w);
+ ({focus:focusP,prio:prioP,all:allP,timeline:timelineP,dates:datesP,habits:habitsP,health:healthP,wheel:wheelP,projects:projP,goals:goalP}[tab])(w);
  app.appendChild(w);document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.p===tab));
  if(tab==='wheel')drawWheel();
 }
@@ -838,6 +839,85 @@ function habitsP(w){
  const inp=ac.querySelector('.t');const add=()=>{const v=inp.value.trim();if(!v)return;STORE.push({id:'t'+(UID++),content:v,pid:'6P7v4xMFq9mf9xgh',due:TODAY,rec:'hver dag',pri:null,q:null,imp:null,eff:null,done:false,star:false,src:'me'});save();inp.value='';toast('Vane tilføjet');render();};ac.querySelector('.go').onclick=add;inp.onkeydown=e=>{if(e.key==='Enter')add();};w.appendChild(ac);
 }
 // wheel
+// Koden er offentlig: planens tekster må KUN ligge i de private data (cc2_health), aldrig her.
+const HEALTH_EMPTY={phaseLabel:'Min plan',oneLiner:'Ingen plan endnu. Tryk Rediger plan for at skrive den.',reminder:'',
+ week:[['man','Mandag'],['tir','Tirsdag'],['ons','Onsdag'],['tor','Torsdag'],['fre','Fredag'],['wknd','Weekend']].map(d=>({id:d[0],day:d[1],items:[]})),
+ principles:[],strengthDo:[],strengthDont:[],howto:'',snackSweet:[],snackSalty:[],essentials:[],warnings:'',parked:[],appt:null};
+// Ældre planer har andre feltnavne: én fritekst og én aftale med spørgsmål. De kopieres over; de gamle felter røres ikke.
+function healthMig(h){const P=h.plan;const known=['phase',...Object.keys(HEALTH_EMPTY)];
+ Object.keys(P).filter(k=>!known.includes(k)).forEach(k=>{const v=P[k];
+  if(typeof v==='string'&&P.howto===undefined)P.howto=v;
+  else if(v&&Array.isArray(v.questions)&&P.appt===undefined)P.appt=JSON.parse(JSON.stringify(v));});
+ if(h.asked===undefined){const k=Object.keys(h).find(x=>/Asked$/.test(x));h.asked=k?{...h[k]}:{};}
+ for(const k in HEALTH_EMPTY)if(P[k]===undefined)P[k]=JSON.parse(JSON.stringify(HEALTH_EMPTY[k]));
+ return h;}
+function healthGet(){const h=LS.g('health',null)||{};if(!h.plan)h.plan=JSON.parse(JSON.stringify(HEALTH_EMPTY));h.log=h.log||{};return healthMig(h);}
+function healthSet(h){LS.s('health',h);}
+function healthCount(P,log){let done=0,tot=0;P.week.forEach(d=>{if(d.rest)return;d.items.forEach(it=>{tot++;if(log&&log.done&&log.done[d.id+'.'+it.id])done++;});});return{done,tot};}
+function sectionCard(title,builder){const c=document.createElement('div');c.className='card';c.dataset.skey=secKey(title);const h=document.createElement('div');h.className='area-h';h.innerHTML='<b>'+title+'</b><span class="ct">vis/skjul</span>';const b=document.createElement('div');b.className='area-body';builder(b);h.onclick=()=>b.classList.toggle('open');c.appendChild(h);c.appendChild(b);return c;}
+function ulOf(arr){const u=document.createElement('ul');u.style.cssText='margin:6px 0 0;padding-left:20px;font-size:13.5px;line-height:1.5';(arr||[]).forEach(x=>{const li=document.createElement('li');li.textContent=x;u.appendChild(li);});return u;}
+function snackModal(){const P=healthGet().plan;const host=document.getElementById('modalHost');host.innerHTML='<div class="mbg" id="hsBg"><div class="modal" style="max-width:420px;max-height:80vh;overflow:auto"><h3>🍫 Snack-swaps</h3><p class="hint">Byt aften-snacken ud med noget der stiller samme trang.</p><div id="hsC"></div><div class="mbtns"><button class="save" id="hsX">Luk</button></div></div></div>';const c=document.getElementById('hsC');const s1=document.createElement('div');s1.innerHTML='<b style="font-size:13px">Sødt</b>';s1.appendChild(ulOf(P.snackSweet));const s2=document.createElement('div');s2.style.marginTop='10px';s2.innerHTML='<b style="font-size:13px">Salt / sprødt</b>';s2.appendChild(ulOf(P.snackSalty));c.appendChild(s1);c.appendChild(s2);const close=()=>host.innerHTML='';document.getElementById('hsBg').onclick=e=>{if(e.target.id==='hsBg')close();};document.getElementById('hsX').onclick=close;}
+function howtoModal(){const P=healthGet().plan;const host=document.getElementById('modalHost');host.innerHTML='<div class="mbg" id="hpBg"><div class="modal" style="max-width:440px;max-height:80vh;overflow:auto"><h3>🧘 Sådan gør du</h3><div id="hpC"></div><div class="mbtns"><button class="save" id="hpX">Luk</button></div></div></div>';const c=document.getElementById('hpC');const p=document.createElement('p');p.style.cssText='font-size:13.5px;line-height:1.5';p.textContent=P.howto;c.appendChild(p);const close=()=>host.innerHTML='';document.getElementById('hpBg').onclick=e=>{if(e.target.id==='hpBg')close();};document.getElementById('hpX').onclick=close;}
+function strengthModal(){const P=healthGet().plan;const host=document.getElementById('modalHost');host.innerHTML='<div class="mbg" id="hstBg"><div class="modal" style="max-width:440px;max-height:80vh;overflow:auto"><h3>💪 Styrke</h3><div id="hstC"></div><div class="mbtns"><button class="save" id="hstX">Luk</button></div></div></div>';const c=document.getElementById('hstC');const d1=document.createElement('div');d1.style.marginTop='8px';d1.innerHTML='<b style="font-size:13px;color:#1a7f4b">Ja til</b>';d1.appendChild(ulOf(P.strengthDo));const d2=document.createElement('div');d2.style.marginTop='8px';d2.innerHTML='<b style="font-size:13px;color:var(--over)">Nej til</b>';d2.appendChild(ulOf(P.strengthDont));c.appendChild(d1);c.appendChild(d2);const close=()=>host.innerHTML='';document.getElementById('hstBg').onclick=e=>{if(e.target.id==='hstBg')close();};document.getElementById('hstX').onclick=close;}
+function ta(val){return '<textarea style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;min-height:60px">'+esc(val).replace(/"/g,'&quot;')+'</textarea>';}
+function healthEditModal(){const h=healthGet();const P=h.plan;const host=document.getElementById('modalHost');
+ const dayBlocks=P.week.map((d,i)=>'<label style="margin-top:8px">'+esc(d.day)+(d.rest?' (hviledag)':'')+' — en linje pr. punkt</label>'+'<textarea data-day="'+i+'" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;min-height:50px">'+esc(d.items.map(it=>it.t).join('\n'))+'</textarea>').join('');
+ host.innerHTML='<div class="mbg" id="heBg"><div class="modal" style="max-width:480px;max-height:85vh;overflow:auto"><h3>✏️ Rediger plan</h3><p class="hint">Levende dokument — justér når du har brug for det.</p>'
+ +'<label>Étlinje</label>'+ta(P.oneLiner)
+ +'<label>Påmindelse</label><input id="he_rem" style="width:100%" value="'+esc(P.reminder).replace(/"/g,'&quot;')+'">'
+ +'<h4 style="margin:12px 0 2px;font-size:13px">Ugeplan</h4><div id="he_days">'+dayBlocks+'</div>'
+ +'<label style="margin-top:10px">Principper (én pr. linje)</label>'+ta((P.principles||[]).join('\n'))
+ +'<label>Styrke — Ja (én pr. linje)</label>'+ta((P.strengthDo||[]).join('\n'))
+ +'<label>Styrke — Nej (én pr. linje)</label>'+ta((P.strengthDont||[]).join('\n'))
+ +'<label>Sådan gør du (tekst)</label>'+ta(P.howto)
+ +'<label>Snacks — sødt (én pr. linje)</label>'+ta((P.snackSweet||[]).join('\n'))
+ +'<label>Snacks — salt (én pr. linje)</label>'+ta((P.snackSalty||[]).join('\n'))
+ +'<label>Essentials (én pr. linje)</label>'+ta((P.essentials||[]).join('\n'))
+ +'<label>Advarselstegn (tekst)</label>'+ta(P.warnings)
+ +'<label>Senere (én pr. linje)</label>'+ta((P.parked||[]).join('\n'))
+ +'<div class="mbtns"><button class="cancel" id="he_x">Annullér</button><button class="save" id="he_save">Gem</button></div></div></div>';
+ const tas=host.querySelectorAll('#heBg textarea');
+ const close=()=>host.innerHTML='';host.querySelector('#heBg').onclick=e=>{if(e.target.id==='heBg')close();};host.querySelector('#he_x').onclick=close;
+ host.querySelector('#he_save').onclick=()=>{const all=host.querySelectorAll('.modal > textarea');
+  // ordered textareas: 0 oneLiner, then day textareas handled separately, then the rest
+  const lines=v=>v.split('\n').map(x=>x.trim()).filter(Boolean);
+  const t=host.querySelectorAll('.modal textarea');
+  // map by position: build an ordered list excluding day textareas
+  const dayTas=host.querySelectorAll('#he_days textarea');
+  const nonDay=[];host.querySelectorAll('.modal textarea').forEach(x=>{if(!x.closest('#he_days'))nonDay.push(x);});
+  P.oneLiner=nonDay[0].value.trim()||P.oneLiner;
+  P.reminder=host.querySelector('#he_rem').value.trim()||P.reminder;
+  dayTas.forEach(dt=>{const di=+dt.dataset.day;const items=lines(dt.value).map((tx,idx)=>({id:'i'+idx,t:tx}));if(items.length)P.week[di].items=items;});
+  P.principles=lines(nonDay[1].value);P.strengthDo=lines(nonDay[2].value);P.strengthDont=lines(nonDay[3].value);P.howto=nonDay[4].value.trim();P.snackSweet=lines(nonDay[5].value);P.snackSalty=lines(nonDay[6].value);P.essentials=lines(nonDay[7].value);P.warnings=nonDay[8].value.trim();P.parked=lines(nonDay[9].value);
+  healthSet(h);close();toast('Plan gemt');render();};
+}
+function healthP(w){
+ const h=healthGet();const P=h.plan;const wk=iso(weekStart(today));h.log[wk]=h.log[wk]||{done:{},note:{}};const L=h.log[wk];
+ const hd=document.createElement('div');hd.className='card';hd.style.cssText='background:linear-gradient(135deg,#eef7f2,#f3f7ff);border-color:#cfe8dd';
+ hd.innerHTML='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill active">'+esc(P.phaseLabel)+'</span><button class="btn" id="he_open" style="margin-left:auto">✏️ Rediger plan</button></div><p style="font-size:13.5px;margin:8px 0 6px">'+esc(P.oneLiner)+'</p><p style="font-size:12.5px;color:var(--muted);margin:0">🌱 '+esc(P.reminder)+'</p>';w.appendChild(hd);hd.querySelector('#he_open').onclick=healthEditModal;
+ const cnt=healthCount(P,L);
+ const c1=card('🗓 Denne uge','Kryds af hvert punkt når du har gjort det — spring en dag over uden dårlig samvittighed. '+cnt.done+'/'+cnt.tot+' gjort.');
+ P.week.forEach(d=>{const hdr=document.createElement('div');hdr.style.cssText='font-weight:600;color:var(--home);margin:8px 0 2px;font-size:13.5px';hdr.textContent=(d.rest?'😴 ':'')+d.day;c1.appendChild(hdr);
+  d.items.forEach(it=>{const r=document.createElement('div');r.className='row';r.style.padding='4px 6px';
+   if(!d.rest){const cb=document.createElement('div');cb.className='chk sq'+(L.done[d.id+'.'+it.id]?' done':'');cb.onclick=()=>{L.done[d.id+'.'+it.id]=!L.done[d.id+'.'+it.id];healthSet(h);render();};r.appendChild(cb);}
+   else{const ic=document.createElement('div');ic.style.cssText='width:24px;flex:0 0 auto';r.appendChild(ic);}
+   const bd=document.createElement('div');bd.className='tbody';bd.innerHTML='<div class="ttl" style="cursor:default">'+esc(it.t)+'</div>';r.appendChild(bd);var _tp=(P.howto&&it.t.length>5&&P.howto.toLowerCase().startsWith(it.t.toLowerCase()))?howtoModal:(/styrke/i.test(it.t)?strengthModal:null);if(_tp){var _q=document.createElement('button');_q.textContent='?';_q.title='Sådan gør du';_q.style.cssText='flex:0 0 auto;width:19px;height:19px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--home);font-weight:700;font-size:12px;line-height:1;cursor:pointer;margin-left:6px;vertical-align:middle';_q.onclick=function(e){e.stopPropagation();_tp();};var _tt=bd.querySelector(".ttl");_tt.style.display="inline-flex";_tt.style.alignItems="center";_tt.appendChild(_q);}c1.appendChild(r);});
+  if(!d.rest){const ni=document.createElement('input');ni.placeholder='Note for '+d.day.toLowerCase()+' (valgfrit)';ni.value=(L.note[d.id]||'');ni.style.cssText='margin:2px 0 4px 30px;width:calc(100% - 34px);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit;font-size:12.5px';ni.onchange=()=>{L.note[d.id]=ni.value.trim();healthSet(h);};c1.appendChild(ni);}});
+ w.appendChild(c1);
+ const qr=document.createElement('div');qr.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px';const b1=document.createElement('button');b1.className='btn';b1.textContent='🍫 Snack-swaps';b1.onclick=snackModal;qr.appendChild(b1);w.appendChild(qr);
+ if(P.appt&&P.appt.date){const sc=document.createElement('div');sc.className='card';sc.dataset.skey='aftale';sc.style.borderColor='#f2c9c6';const apD=new Date(P.appt.date+'T00:00:00');const dleft=Math.round((apD-today)/86400000);sc.innerHTML='<h2>🩺 Aftale · '+apD.toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'})+(dleft>=0?' <span style="color:var(--muted);font-weight:400;font-size:12px">(om '+dleft+' dage)</span>':'')+'</h2><p class="hint">Kryds af når du har spurgt:</p>';
+ P.appt.questions.forEach((q,i)=>{const r=document.createElement('div');r.className='row';const cb=document.createElement('div');cb.className='chk sq'+(h.asked[i]?' done':'');cb.onclick=()=>{h.asked[i]=!h.asked[i];healthSet(h);render();};const bd=document.createElement('div');bd.className='tbody';bd.innerHTML='<div class="ttl" style="cursor:default;font-size:13px'+(h.asked[i]?';text-decoration:line-through;color:var(--muted)':'')+'">'+esc(q)+'</div>';r.appendChild(cb);r.appendChild(bd);sc.appendChild(r);});w.appendChild(sc);}
+ // history
+ const weeks=Object.keys(h.log).filter(k=>k!==wk).sort().reverse();
+ if(weeks.length){w.appendChild(sectionCard('📈 Historik (tidligere uger)',b=>{weeks.slice(0,12).forEach(k=>{const c=healthCount(P,h.log[k]);const notes=Object.values(h.log[k].note||{}).filter(Boolean);const r=document.createElement('div');r.className='row';r.innerHTML='<div class="tbody"><div class="ttl" style="cursor:default;font-size:13px">Uge fra '+new Date(k+'T00:00:00').toLocaleDateString('da-DK',{day:'numeric',month:'short'})+' — '+c.done+'/'+c.tot+' gjort</div>'+(notes.length?'<div class="meta"><span style="font-size:12px;color:var(--muted)">'+esc(notes.join(' · '))+'</span></div>':'')+'</div>';b.appendChild(r);});}));}
+ const banner=document.createElement('div');banner.className='banner';banner.innerHTML='📋 <b>Hele planen</b> — et levende dokument (tryk ✏️ for at redigere). Alt medicinsk afklares med din læge; appen holder bare styr på planen.';w.appendChild(banner);
+ w.appendChild(sectionCard('Principper',b=>{b.appendChild(ulOf(P.principles));}));
+ w.appendChild(sectionCard('Styrke',b=>{const d1=document.createElement('div');d1.innerHTML='<b style="font-size:12.5px;color:#1a7f4b">Ja</b>';d1.appendChild(ulOf(P.strengthDo));const d2=document.createElement('div');d2.style.marginTop='6px';d2.innerHTML='<b style="font-size:12.5px;color:var(--over)">Nej</b>';d2.appendChild(ulOf(P.strengthDont));b.appendChild(d1);b.appendChild(d2);}));
+ w.appendChild(sectionCard('Ernæring',b=>{const s1=document.createElement('div');s1.innerHTML='<b style="font-size:12.5px">Aften-snack byt (sødt)</b>';s1.appendChild(ulOf(P.snackSweet));const s2=document.createElement('div');s2.style.marginTop='6px';s2.innerHTML='<b style="font-size:12.5px">Salt / sprødt</b>';s2.appendChild(ulOf(P.snackSalty));const s3=document.createElement('div');s3.style.marginTop='6px';s3.innerHTML='<b style="font-size:12.5px">Essentials</b>';s3.appendChild(ulOf(P.essentials));b.appendChild(s1);b.appendChild(s2);b.appendChild(s3);}));
+ w.appendChild(sectionCard('🚩 Advarselstegn — stop & ring',b=>{const p=document.createElement('p');p.style.cssText='font-size:13.5px;line-height:1.5;color:#8a2a24';p.textContent=P.warnings;b.appendChild(p);}));
+ w.appendChild(sectionCard('Senere (parkerede mål)',b=>{const p=document.createElement('p');p.style.cssText='font-size:13px;color:var(--muted)';p.textContent='Ikke væk — bare senere. Det bygger vi gradvist op til:';b.appendChild(p);b.appendChild(ulOf(P.parked));}));
+}
+
 const MONTHS=['Jan','Feb','Mar','Apr','Maj','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
 const WHEEL=LS.g('wheel',[[],[],[],[],[],[],[],[],[],[],[],[]]);
 let selMonth=today.getMonth();
