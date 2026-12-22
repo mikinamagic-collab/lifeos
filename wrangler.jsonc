@@ -1,0 +1,9 @@
+{
+  // LifeOS på Cloudflare: kun index.html udgives. Adgang styres af Cloudflare Access.
+  "name": "lifeos",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "mkdir -p public && cp index.html public/index.html" },
+  "assets": { "directory": "./public" }
+}
